@@ -307,7 +307,8 @@ async function forgotPost(request, env) {
   }
 
   // Only known addresses get a row, so probing random emails cannot grow the table.
-  const emailRequests = await bumpThrottle(env, `email:${email.toLowerCase()}`, RESET_EMAIL_WINDOW_MS);
+  const emailKey = `email:${email.toLowerCase()}`;
+  const emailRequests = await bumpThrottle(env, emailKey, RESET_EMAIL_WINDOW_MS);
   if (emailRequests > 1) {
     // Do not touch the pending token: the link already in the inbox must keep working.
     return forgotPage(request, env, { success: generic, email });
@@ -326,6 +327,11 @@ async function forgotPost(request, env) {
   if (delivery.sent) {
     return forgotPage(request, env, { success: generic, email });
   }
+
+  // Nothing reached the inbox, so give the window back instead of locking the
+  // address out for five minutes: the user has no link and must be able to
+  // retry. The per-IP cap above still limits repeated attempts.
+  await env.DB.prepare("DELETE FROM reset_throttle WHERE key = ?").bind(emailKey).run();
 
   // Never print a live reset link on a public origin: that would let anyone
   // take over an account by requesting a reset for someone else's address.
