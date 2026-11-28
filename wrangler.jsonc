@@ -1,0 +1,23 @@
+{
+  "name": "todo-list-app",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS"
+  },
+  "rules": [
+    {
+      "type": "Text",
+      "globs": ["**/*.html"],
+      "fallthrough": true
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "todo_app",
+      "database_id": "6a0f5d3e-8f2b-4c19-9d64-1f0b7a2c8e35"
+    }
+  ]
+}

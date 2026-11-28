@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{TITLE}} - To Do List</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/dashboard.css?v=4" />
+    <link rel="stylesheet" href="/profile.css?v=4" />
+  </head>
+  <body>
+    <div class="app-container">
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <div class="logo">
+          <div class="logo-icon">✔</div>
+          <div class="logo-text">
+            <strong>To Do List</strong><span>STAY ORGANIZED</span>
+          </div>
+          {{ROLE_BADGE}}
+        </div>
+
+        <nav class="nav-menu" id="profileNav">
+          {{NAV}}
+
+          <div class="nav-section-title" style="margin-top: 30px">ACCOUNT</div>
+          <a href="/profile" class="nav-item active">Profile & Settings</a>
+        </nav>
+
+        <div class="user-profile">
+          <div class="avatar">{{INITIALS}}</div>
+          <div class="user-info">
+            <strong>{{NAME}}</strong>
+            <span>{{EMAIL}}</span>
+          </div>
+        </div>
+        <a href="/profile?logout=1" class="logout-btn">&larr; LOG OUT</a>
+      </aside>
+
+      <!-- Profile Content -->
+      <main class="main-content">
+        <header class="page-header">
+          <h1>Profile & Settings</h1>
+          <p>{{SUBTITLE}}</p>
+        </header>
+
+        {{ALERTS}}
+
+        <div class="profile-grid">
+          <!-- Left Column -->
+          <div class="col">
+            <form class="card" action="/profile" method="POST">
+              <input type="hidden" name="action" value="update_profile" />
+              <div class="card-header-user">
+                <div class="avatar-large">{{INITIALS}}</div>
+                <div>
+                  <strong>{{NAME}}</strong>
+                  <span>{{EMAIL}}</span>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="profileFullName">FULL NAME</label>
+                <input
+                  id="profileFullName"
+                  name="fullName"
+                  type="text"
+                  value="{{NAME}}"
+                  minlength="2"
+                  required
+                />
+              </div>
+              <div class="form-group">
+                <label for="profileEmail">EMAIL</label>
+                <input
+                  id="profileEmail"
+                  name="email"
+                  type="email"
+                  value="{{EMAIL}}"
+                  required
+                />
+              </div>
+              <button type="submit" class="btn-blue">Save changes</button>
+            </form>
+
+            <form class="card" action="/profile" method="POST">
+              <input type="hidden" name="action" value="update_password" />
+              <h3>Change password</h3>
+              <div class="form-group">
+                <label for="newPassword">NEW PASSWORD</label>
+                <input
+                  id="newPassword"
+                  name="newPassword"
+                  type="password"
+                  placeholder="Enter a new password"
+                  minlength="8"
+                  required
+                />
+              </div>
+              <div class="form-group">
+                <label for="confirmPassword">CONFIRM PASSWORD</label>
+                <input
+                  id="confirmPassword"
+                  name="confirmPassword"
+                  type="password"
+                  placeholder="Repeat new password"
+                  minlength="8"
+                  required
+                />
+              </div>
+              <button type="submit" class="btn-outline">Update password</button>
+            </form>
+          </div>
+
+          <!-- Right Column -->
+          <div class="card">
+            {{STATS}}
+          </div>
+        </div>
+      </main>
+    </div>
+    <script src="/password-toggle.js"></script>
+  </body>
+</html>
