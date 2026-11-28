@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="refresh" content="0; url=pages/login.php" />
+    <title>To Do List</title>
+  </head>
+  <body>
+    <p>Redirecting to login...</p>
+  </body>
+</html>
