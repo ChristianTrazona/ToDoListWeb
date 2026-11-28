@@ -6,41 +6,6 @@
       "name": "worker.js",
       "type": "esm",
       "path": "dist/worker.js"
-    },
-    {
-      "name": "00a38e2b94ed53f657f0abb5dc7e7f8b39ec990c-login.html",
-      "type": "text",
-      "path": "dist/00a38e2b94ed53f657f0abb5dc7e7f8b39ec990c-login.html"
-    },
-    {
-      "name": "557da4e427ea0569a713369e00807f241f000723-register.html",
-      "type": "text",
-      "path": "dist/557da4e427ea0569a713369e00807f241f000723-register.html"
-    },
-    {
-      "name": "8b3b3b9423cc584119bde9041560489ab36d3eb6-reset-password.html",
-      "type": "text",
-      "path": "dist/8b3b3b9423cc584119bde9041560489ab36d3eb6-reset-password.html"
-    },
-    {
-      "name": "ab1dc710ec7391aedf4820b0440bd0184b589d03-forgot-password.html",
-      "type": "text",
-      "path": "dist/ab1dc710ec7391aedf4820b0440bd0184b589d03-forgot-password.html"
-    },
-    {
-      "name": "e80a071be1f137ce3b6acf3ba340017ecf766713-admin.html",
-      "type": "text",
-      "path": "dist/e80a071be1f137ce3b6acf3ba340017ecf766713-admin.html"
-    },
-    {
-      "name": "f28f9e087ab07f08499d61ad9fc79aa16c142218-dashboard.html",
-      "type": "text",
-      "path": "dist/f28f9e087ab07f08499d61ad9fc79aa16c142218-dashboard.html"
-    },
-    {
-      "name": "fca49ce2dde038d34bde8ca67c6ba9a99b76d3ac-profile.html",
-      "type": "text",
-      "path": "dist/fca49ce2dde038d34bde8ca67c6ba9a99b76d3ac-profile.html"
     }
   ],
   "assetsDirectory": "public"

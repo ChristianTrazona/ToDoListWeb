@@ -9,6 +9,8 @@ import resetTpl from "./templates/reset-password.html";
 import dashboardTpl from "./templates/dashboard.html";
 import profileTpl from "./templates/profile.html";
 import adminTpl from "./templates/admin.html";
+import schemaSql from "../migrations/0001_schema.sql";
+import throttleSql from "../migrations/0002_reset_throttle.sql";
 
 import {
   SESSION_COOKIE,
@@ -445,6 +447,36 @@ async function resetFlow(request, env, rawToken, newPassword, confirmPassword = 
   return redirect("/login?reset=success");
 }
 
+// ------------------------------------------------------ cloud database setup
+
+// Freebuff Sites has no SQL console, so the deployed database is created by this
+// endpoint once, right after the first deploy. Both migration files are
+// idempotent (CREATE TABLE IF NOT EXISTS / INSERT OR IGNORE), so re-running it
+// is harmless. It answers 404 until INIT_TOKEN is set as a site secret.
+async function handleInit(request, env) {
+  if (request.method !== "POST" || !env.INIT_TOKEN) {
+    return new Response("Not found", { status: 404 });
+  }
+  if ((request.headers.get("x-init-token") ?? "") !== env.INIT_TOKEN) {
+    return new Response("Forbidden", { status: 403 });
+  }
+
+  const statements = [schemaSql, throttleSql]
+    .join("\n")
+    .split(";")
+    .map((statement) => statement.trim())
+    .filter((statement) => statement.length > 0)
+    .filter((statement) => statement.split("\n").some((line) => line.trim() && !line.trim().startsWith("--")));
+
+  let applied = 0;
+  for (const statement of statements) {
+    await env.DB.prepare(statement).run();
+    applied += 1;
+  }
+
+  return Response.json({ ok: true, applied });
+}
+
 // --------------------------------------------------------------- dashboard
 
 function taskRow(task) {
@@ -847,6 +879,8 @@ export default {
     if (path === "/reset-password") {
       return method === "POST" ? resetPost(request, env) : resetGet(request, env);
     }
+
+    if (path === "/_init") return handleInit(request, env);
 
     if (path === "/dashboard") {
       const gate = await requireUser(request, env);

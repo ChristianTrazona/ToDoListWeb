@@ -3,3 +3,5 @@ dist/
 .wrangler/
 .env
 .dev.vars
+.init-token
+.secret-resend

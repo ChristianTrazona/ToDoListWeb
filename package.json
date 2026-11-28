@@ -8,6 +8,7 @@
     "dev": "wrangler dev --ip 0.0.0.0 --port 3000",
     "db:local": "wrangler d1 execute todo_app --local --file=./migrations/0001_schema.sql && wrangler d1 execute todo_app --local --file=./migrations/0002_reset_throttle.sql",
     "build": "wrangler deploy --dry-run --outdir dist",
+    "build:sites": "esbuild src/worker.js --bundle --format=esm --target=es2022 --platform=neutral --alias:crypto=./src/lib/node-crypto-shim.js --loader:.html=text --loader:.sql=text --outfile=dist/worker.js",
     "deploy": "wrangler deploy"
   },
   "dependencies": {
