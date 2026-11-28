@@ -33,6 +33,48 @@ import { sendResetEmail } from "./lib/mailer.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// /forgot-password throttle: one reset email per address every 5 minutes, and
+// at most 5 reset requests per IP every 10 minutes. Without it, repeated
+// requests spend the Resend quota and overwrite the token in the mail the user
+// already has, which kills the link they were about to click.
+const RESET_EMAIL_WINDOW_MS = 5 * 60 * 1000;
+const RESET_IP_WINDOW_MS = 10 * 60 * 1000;
+const RESET_IP_LIMIT = 5;
+
+async function sha256Hex(input) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// The caller's IP, hashed so the throttle table holds no raw addresses.
+function clientIp(request) {
+  const header = request.headers.get("CF-Connecting-IP") || request.headers.get("X-Forwarded-For") || "";
+  return header.split(",")[0].trim() || "unknown";
+}
+
+// Fixed-window counter in D1. The bump and the window reset happen in one
+// statement, so two requests arriving together cannot both count as the first.
+// Returns the request count in the current window, including this one.
+async function bumpThrottle(env, key, windowMs) {
+  const now = Date.now();
+  const row = await env.DB.prepare(
+    `INSERT INTO reset_throttle (key, window_start, count) VALUES (?, ?, 1)
+     ON CONFLICT(key) DO UPDATE SET
+       window_start = CASE
+         WHEN excluded.window_start - reset_throttle.window_start >= ? THEN excluded.window_start
+         ELSE reset_throttle.window_start
+       END,
+       count = CASE
+         WHEN excluded.window_start - reset_throttle.window_start >= ? THEN 1
+         ELSE reset_throttle.count + 1
+       END
+     RETURNING count`,
+  )
+    .bind(key, now, windowMs, windowMs)
+    .first();
+  return Number(row?.count ?? 1);
+}
+
 // Behind a TLS-terminating proxy the Worker sees plain http, so the link we
 // email must take the public scheme/host from the forwarding headers.
 function requestOrigin(request) {
@@ -245,15 +287,29 @@ function forgotPage(request, env, { error = "", success = "", devLink = "", emai
 async function forgotPost(request, env) {
   const form = await formData(request);
   const email = (form.get("email") ?? "").trim();
+  const generic = "If that email is registered, a password reset link has been sent to your Gmail inbox.";
 
   if (!isValidEmail(email)) {
     return forgotPage(request, env, { error: "Please enter a valid email address.", email });
   }
 
+  // A throttled request answers exactly like a real send; a different reply
+  // would tell an attacker which addresses exist and which are rate limited.
+  const ipRequests = await bumpThrottle(env, `ip:${await sha256Hex(clientIp(request))}`, RESET_IP_WINDOW_MS);
+  if (ipRequests > RESET_IP_LIMIT) {
+    return forgotPage(request, env, { success: generic, email });
+  }
+
   const user = await env.DB.prepare("SELECT id FROM users WHERE email = ? LIMIT 1").bind(email).first();
-  const generic = "If that email is registered, a password reset link has been sent to your Gmail inbox.";
 
   if (!user) {
+    return forgotPage(request, env, { success: generic, email });
+  }
+
+  // Only known addresses get a row, so probing random emails cannot grow the table.
+  const emailRequests = await bumpThrottle(env, `email:${email.toLowerCase()}`, RESET_EMAIL_WINDOW_MS);
+  if (emailRequests > 1) {
+    // Do not touch the pending token: the link already in the inbox must keep working.
     return forgotPage(request, env, { success: generic, email });
   }
 

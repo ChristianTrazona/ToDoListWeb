@@ -6,7 +6,7 @@
   "description": "To Do List app converted from XAMPP PHP/MySQL to Cloudflare Workers + Freebuff Sites D1",
   "scripts": {
     "dev": "wrangler dev --ip 0.0.0.0 --port 3000",
-    "db:local": "wrangler d1 execute todo_app --local --file=./migrations/0001_schema.sql",
+    "db:local": "wrangler d1 execute todo_app --local --file=./migrations/0001_schema.sql && wrangler d1 execute todo_app --local --file=./migrations/0002_reset_throttle.sql",
     "build": "wrangler deploy --dry-run --outdir dist",
     "deploy": "wrangler deploy"
   },
