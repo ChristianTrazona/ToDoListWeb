@@ -289,7 +289,7 @@ function forgotPage(request, env, { error = "", success = "", devLink = "", emai
 async function forgotPost(request, env) {
   const form = await formData(request);
   const email = (form.get("email") ?? "").trim();
-  const generic = "If that email is registered, a password reset link has been sent to your Gmail inbox.";
+  const generic = "If that email is registered, a password reset link has been sent to your email inbox.";
 
   if (!isValidEmail(email)) {
     return forgotPage(request, env, { error: "Please enter a valid email address.", email });
