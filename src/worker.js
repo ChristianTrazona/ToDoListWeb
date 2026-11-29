@@ -165,6 +165,44 @@ async function loginPage(request, env, { error = "", email = "" } = {}) {
   return html(render(loginTpl, { ALERTS: alerts, EMAIL: esc(email) }));
 }
 
+// The shipped seed stores this exact bcrypt hash for the admin row. While it is
+// still there the account counts as un-provisioned: the seeded password can
+// never sign in, and the operator has to supply the bootstrap password from the
+// ADMIN_PASSWORD secret. A successful bootstrap writes a fresh hash, after
+// which the secret is no longer consulted and /profile governs the password.
+const SEED_ADMIN_PASSWORD = "password";
+
+async function isSeedAdminPassword(hash) {
+  return verifyPassword(SEED_ADMIN_PASSWORD, hash);
+}
+
+// Length-independent enough for a single shared secret; compares every byte.
+function equalSecret(a, b) {
+  const left = new TextEncoder().encode(a);
+  const right = new TextEncoder().encode(b);
+  if (left.length !== right.length) return false;
+  let diff = 0;
+  for (let index = 0; index < left.length; index += 1) diff |= left[index] ^ right[index];
+  return diff === 0;
+}
+
+async function bootstrapAdmin(request, env, user, submitted, emailInput) {
+  if (!env.ADMIN_PASSWORD) {
+    return loginPage(request, env, {
+      error:
+        "Administrator sign-in is disabled: the seeded password is no longer accepted and ADMIN_PASSWORD is not configured. Set it as a project secret, redeploy, then sign in.",
+      email: emailInput,
+    });
+  }
+  if (!equalSecret(submitted, env.ADMIN_PASSWORD)) {
+    return loginPage(request, env, { error: "Incorrect password. Please try again.", email: emailInput });
+  }
+  await env.DB.prepare("UPDATE users SET password = ? WHERE id = ?")
+    .bind(await hashPassword(submitted), user.id)
+    .run();
+  return signIn(request, env, user);
+}
+
 async function loginPost(request, env) {
   const form = await formData(request);
   const emailInput = (form.get("email") ?? "").trim().toLowerCase();
@@ -196,6 +234,12 @@ async function loginPost(request, env) {
       error: "No account found for this email. Please create an account first.",
       email: emailInput,
     });
+  }
+
+  // Un-provisioned admins never authenticate against the seeded hash, even if
+  // the submitted password happens to be the old default.
+  if (user.role === "admin" && (await isSeedAdminPassword(user.password))) {
+    return bootstrapAdmin(request, env, user, password, emailInput);
   }
 
   if (!(await verifyPassword(password, user.password))) {

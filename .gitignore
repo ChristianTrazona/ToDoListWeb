@@ -5,3 +5,4 @@ dist/
 .dev.vars
 .init-token
 .secret-resend
+.admin-password
