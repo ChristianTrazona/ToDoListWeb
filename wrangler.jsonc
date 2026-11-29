@@ -12,12 +12,5 @@
       "globs": ["**/*.html", "**/*.sql"],
       "fallthrough": true
     }
-  ],
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "todo_app",
-      "database_id": "6a0f5d3e-8f2b-4c19-9d64-1f0b7a2c8e35"
-    }
   ]
 }

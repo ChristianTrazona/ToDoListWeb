@@ -1,4 +1,6 @@
-// Session helpers — replaces PHP's session_start() with D1-backed sessions.
+// Session helpers — backed by Supabase.
+import { createDb } from "./db.js";
+
 export const SESSION_COOKIE = "todo_session";
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
@@ -29,29 +31,31 @@ export function randomToken(bytes = 32) {
 
 export async function createSession(env, userId) {
   const token = randomToken(32);
-  await env.DB.prepare("INSERT INTO sessions (id, user_id, created_at) VALUES (?, ?, ?)")
-    .bind(token, userId, new Date().toISOString())
-    .run();
+  await createDb(env).insert("sessions", {
+    id: token,
+    user_id: userId,
+    created_at: new Date().toISOString(),
+  });
   return token;
 }
 
 export async function loadSession(request, env) {
   const token = readCookie(request, SESSION_COOKIE);
   if (!token) return { token: null, user: null };
-  const user = await env.DB.prepare(
-    `SELECT u.id, u.full_name, u.email, u.role, u.account_status
-       FROM sessions s JOIN users u ON u.id = s.user_id
-      WHERE s.id = ? LIMIT 1`,
-  )
-    .bind(token)
-    .first();
+  const session = await createDb(env).one("sessions", "id,user_id", { filters: { id: createDb(env).eq(token) } });
+  if (!session) return { token, user: null };
+  const user = await createDb(env).one(
+    "users",
+    "id,full_name,email,role,account_status",
+    { filters: { id: createDb(env).eq(session.user_id) } },
+  );
   return { token, user: user ?? null };
 }
 
 export async function destroySession(request, env) {
   const token = readCookie(request, SESSION_COOKIE);
   if (token) {
-    await env.DB.prepare("DELETE FROM sessions WHERE id = ?").bind(token).run();
+    await createDb(env).remove("sessions", { id: createDb(env).eq(token) });
   }
   return serializeCookie(SESSION_COOKIE, "", { maxAge: 0, secure: isSecure(request) });
 }

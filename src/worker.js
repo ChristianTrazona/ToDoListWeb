@@ -9,8 +9,6 @@ import resetTpl from "./templates/reset-password.html";
 import dashboardTpl from "./templates/dashboard.html";
 import profileTpl from "./templates/profile.html";
 import adminTpl from "./templates/admin.html";
-import schemaSql from "../migrations/0001_schema.sql";
-import throttleSql from "../migrations/0002_reset_throttle.sql";
 
 import {
   SESSION_COOKIE,
@@ -32,6 +30,7 @@ import {
 } from "./lib/html.js";
 import { hashPassword, isStrongPassword, isValidEmail, verifyPassword } from "./lib/passwords.js";
 import { sendResetEmail } from "./lib/mailer.js";
+import { createDb } from "./lib/db.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -58,23 +57,18 @@ function clientIp(request) {
 // statement, so two requests arriving together cannot both count as the first.
 // Returns the request count in the current window, including this one.
 async function bumpThrottle(env, key, windowMs) {
+  const db = createDb(env);
   const now = Date.now();
-  const row = await env.DB.prepare(
-    `INSERT INTO reset_throttle (key, window_start, count) VALUES (?, ?, 1)
-     ON CONFLICT(key) DO UPDATE SET
-       window_start = CASE
-         WHEN excluded.window_start - reset_throttle.window_start >= ? THEN excluded.window_start
-         ELSE reset_throttle.window_start
-       END,
-       count = CASE
-         WHEN excluded.window_start - reset_throttle.window_start >= ? THEN 1
-         ELSE reset_throttle.count + 1
-       END
-     RETURNING count`,
-  )
-    .bind(key, now, windowMs, windowMs)
-    .first();
-  return Number(row?.count ?? 1);
+  const row = await db.one("reset_throttle", "key,window_start,count", {
+    filters: { key: db.eq(key) },
+  });
+  if (!row || now - Number(row.window_start) >= windowMs) {
+    await db.upsert("reset_throttle", { key, window_start: now, count: 1 }, { onConflict: "key" });
+    return 1;
+  }
+  const next = Number(row.count) + 1;
+  await db.update("reset_throttle", { count: next }, { key: db.eq(key) });
+  return next;
 }
 
 // Behind a TLS-terminating proxy the Worker sees plain http, so the link we
@@ -197,9 +191,11 @@ async function bootstrapAdmin(request, env, user, submitted, emailInput) {
   if (!equalSecret(submitted, env.ADMIN_PASSWORD)) {
     return loginPage(request, env, { error: "Incorrect password. Please try again.", email: emailInput });
   }
-  await env.DB.prepare("UPDATE users SET password = ? WHERE id = ?")
-    .bind(await hashPassword(submitted), user.id)
-    .run();
+  await createDb(env).update(
+    "users",
+    { password: await hashPassword(submitted) },
+    { id: createDb(env).eq(user.id) },
+  );
   return signIn(request, env, user);
 }
 
@@ -219,15 +215,19 @@ async function loginPost(request, env) {
     return loginPage(request, env, { error: "Please enter your password.", email: emailInput });
   }
 
-  const user = isAdminLogin
-    ? await env.DB.prepare(
-        "SELECT id, full_name, email, password, role, account_status FROM users WHERE role = 'admin' LIMIT 1",
-      ).first()
-    : await env.DB.prepare(
-        "SELECT id, full_name, email, password, role, account_status FROM users WHERE email = ? LIMIT 1",
-      )
-        .bind(emailInput)
-        .first();
+  const db = createDb(env);
+  let user;
+  if (isAdminLogin) {
+    const rows = await db.all("users", "id,full_name,email,password,role,account_status", {
+      filters: { role: db.eq("admin") },
+      limit: 1,
+    });
+    user = rows[0] ?? null;
+  } else {
+    user = await db.one("users", "id,full_name,email,password,role,account_status", {
+      filters: { email: db.eq(emailInput) },
+    });
+  }
 
   if (!user) {
     return loginPage(request, env, {
@@ -292,7 +292,7 @@ async function registerPost(request, env) {
     return registerPage(request, env, { error: "Passwords do not match.", ...retry });
   }
 
-  const existing = await env.DB.prepare("SELECT id FROM users WHERE email = ? LIMIT 1").bind(email).first();
+  const existing = await createDb(env).one("users", "id", { filters: { email: createDb(env).eq(email) } });
   if (existing) {
     return registerPage(request, env, {
       error: "An account with this email already exists. Please log in instead.",
@@ -301,16 +301,20 @@ async function registerPost(request, env) {
   }
 
   const hashed = await hashPassword(password);
-  const result = await env.DB.prepare(
-    "INSERT INTO users (full_name, email, password, role, account_status) VALUES (?, ?, ?, 'user', 'active')",
-  )
-    .bind(fullName, email, hashed)
-    .run();
+  const inserted = await createDb(env).insert("users", {
+    full_name: fullName,
+    email,
+    password: hashed,
+    role: "user",
+    account_status: "active",
+  });
 
-  const userId = result.meta?.last_row_id;
-  const user = await env.DB.prepare("SELECT id, full_name, email, role, account_status FROM users WHERE id = ?")
-    .bind(userId)
-    .first();
+  const userId = inserted?.id;
+  const user = userId
+    ? await createDb(env).one("users", "id,full_name,email,role,account_status", {
+        filters: { id: createDb(env).eq(userId) },
+      })
+    : null;
 
   if (!user) {
     return registerPage(request, env, { error: "Registration failed. Please try again.", ...retry });
@@ -346,7 +350,7 @@ async function forgotPost(request, env) {
     return forgotPage(request, env, { success: generic, email });
   }
 
-  const user = await env.DB.prepare("SELECT id FROM users WHERE email = ? LIMIT 1").bind(email).first();
+  const user = await createDb(env).one("users", "id", { filters: { email: createDb(env).eq(email) } });
 
   if (!user) {
     return forgotPage(request, env, { success: generic, email });
@@ -362,9 +366,11 @@ async function forgotPost(request, env) {
 
   const token = randomToken(32);
   const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-  await env.DB.prepare("UPDATE users SET reset_token = ?, reset_expires = ? WHERE id = ?")
-    .bind(token, expiresAt, user.id)
-    .run();
+  await createDb(env).update(
+    "users",
+    { reset_token: token, reset_expires: expiresAt },
+    { id: createDb(env).eq(user.id) },
+  );
 
   const origin = requestOrigin(request);
   const resetLink = `${origin}/reset-password?token=${encodeURIComponent(token)}`;
@@ -377,7 +383,7 @@ async function forgotPost(request, env) {
   // Nothing reached the inbox, so give the window back instead of locking the
   // address out for five minutes: the user has no link and must be able to
   // retry. The per-IP cap above still limits repeated attempts.
-  await env.DB.prepare("DELETE FROM reset_throttle WHERE key = ?").bind(emailKey).run();
+  await createDb(env).remove("reset_throttle", { key: createDb(env).eq(emailKey) });
 
   // Never print a live reset link on a public origin: that would let anyone
   // take over an account by requesting a reset for someone else's address.
@@ -418,9 +424,9 @@ async function resetFlow(request, env, rawToken, newPassword, confirmPassword = 
   if (token === "" || !/^[a-f0-9]{64}$/i.test(token)) {
     invalidReason = "The reset token in the URL is missing or incomplete.";
   } else {
-    user = await env.DB.prepare("SELECT id, email, reset_expires FROM users WHERE reset_token = ? LIMIT 1")
-      .bind(token)
-      .first();
+    user = await createDb(env).one("users", "id,email,reset_expires", {
+      filters: { reset_token: createDb(env).eq(token) },
+    });
     if (!user) {
       invalidReason =
         "No matching reset request was found. You may have opened an older email link or already used it.";
@@ -480,13 +486,13 @@ async function resetFlow(request, env, rawToken, newPassword, confirmPassword = 
   }
 
   const hashed = await hashPassword(newPassword);
-  await env.DB.prepare(
-    "UPDATE users SET password = ?, reset_token = NULL, reset_expires = NULL WHERE id = ?",
-  )
-    .bind(hashed, user.id)
-    .run();
+  await createDb(env).update(
+    "users",
+    { password: hashed, reset_token: null, reset_expires: null },
+    { id: createDb(env).eq(user.id) },
+  );
   // Invalidate any sessions that were open with the old password.
-  await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id).run();
+  await createDb(env).remove("sessions", { user_id: createDb(env).eq(user.id) });
 
   return redirect("/login?reset=success");
 }
@@ -505,20 +511,14 @@ async function handleInit(request, env) {
     return new Response("Forbidden", { status: 403 });
   }
 
-  const statements = [schemaSql, throttleSql]
-    .join("\n")
-    .split(";")
-    .map((statement) => statement.trim())
-    .filter((statement) => statement.length > 0)
-    .filter((statement) => statement.split("\n").some((line) => line.trim() && !line.trim().startsWith("--")));
-
-  let applied = 0;
-  for (const statement of statements) {
-    await env.DB.prepare(statement).run();
-    applied += 1;
+  // Schema is created in Supabase via supabase_schema.sql. Just verify connectivity.
+  try {
+    const db = createDb(env);
+    const count = await db.count("users");
+    return Response.json({ ok: true, users: count });
+  } catch (error) {
+    return Response.json({ ok: false, error: String(error?.message ?? error) }, { status: 500 });
   }
-
-  return Response.json({ ok: true, applied });
 }
 
 // --------------------------------------------------------------- dashboard
@@ -572,12 +572,10 @@ function taskRow(task) {
 }
 
 async function loadTasks(env, userId) {
-  const { results } = await env.DB.prepare(
-    "SELECT id, title, deadline, status FROM tasks WHERE user_id = ? ORDER BY id DESC",
-  )
-    .bind(userId)
-    .all();
-  return results ?? [];
+  return await createDb(env).all("tasks", "id,title,deadline,status", {
+    filters: { user_id: createDb(env).eq(userId) },
+    order: "id.desc",
+  });
 }
 
 async function dashboardPage(request, env, user) {
@@ -610,35 +608,33 @@ async function dashboardPost(request, env, user) {
     const title = (form.get("title") ?? "").trim();
     const deadline = (form.get("deadline") ?? "").trim();
     if (title !== "") {
-      await env.DB.prepare(
-        "INSERT INTO tasks (user_id, title, deadline, status) VALUES (?, ?, ?, 'pending')",
-      )
-        .bind(userId, title, deadline)
-        .run();
+      await createDb(env).insert("tasks", { user_id: userId, title, deadline, status: "pending" });
     }
   } else if (action === "toggle") {
     const taskId = Number(form.get("task_id") ?? 0);
     const newStatus = (form.get("status") ?? "pending") === "completed" ? "completed" : "pending";
     if (taskId > 0) {
-      await env.DB.prepare("UPDATE tasks SET status = ? WHERE id = ? AND user_id = ?")
-        .bind(newStatus, taskId, userId)
-        .run();
+      await createDb(env).update(
+        "tasks",
+        { status: newStatus },
+        { id: createDb(env).eq(taskId), user_id: createDb(env).eq(userId) },
+      );
     }
   } else if (action === "edit") {
     const taskId = Number(form.get("task_id") ?? 0);
     const title = (form.get("title") ?? "").trim();
     const deadline = (form.get("deadline") ?? "").trim();
     if (taskId > 0 && title !== "") {
-      await env.DB.prepare("UPDATE tasks SET title = ?, deadline = ? WHERE id = ? AND user_id = ?")
-        .bind(title, deadline, taskId, userId)
-        .run();
+      await createDb(env).update(
+        "tasks",
+        { title, deadline },
+        { id: createDb(env).eq(taskId), user_id: createDb(env).eq(userId) },
+      );
     }
   } else if (action === "delete") {
     const taskId = Number(form.get("task_id") ?? 0);
     if (taskId > 0) {
-      await env.DB.prepare("DELETE FROM tasks WHERE id = ? AND user_id = ?")
-        .bind(taskId, userId)
-        .run();
+      await createDb(env).remove("tasks", { id: createDb(env).eq(taskId), user_id: createDb(env).eq(userId) });
     }
   }
 
@@ -648,9 +644,9 @@ async function dashboardPost(request, env, user) {
 // ----------------------------------------------------------------- profile
 
 async function profilePage(request, env, user, { success = "", error = "" } = {}) {
-  const fresh = await env.DB.prepare("SELECT id, full_name, email, role, account_status FROM users WHERE id = ?")
-    .bind(user.id)
-    .first();
+  const fresh = await createDb(env).one("users", "id,full_name,email,role,account_status", {
+    filters: { id: createDb(env).eq(user.id) },
+  });
   const account = fresh ?? user;
   const isAdmin = account.role === "admin";
   const name = account.full_name ?? "User";
@@ -661,10 +657,12 @@ async function profilePage(request, env, user, { success = "", error = "" } = {}
   if (isAdmin) {
     nav = `            <div class="nav-section-title">ADMIN</div>
             <a href="/admin" class="nav-item">Overview</a>`;
-    const users = await env.DB.prepare("SELECT COUNT(*) AS total FROM users WHERE role != 'admin'").first();
-    const tasks = await env.DB.prepare(
-      "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed FROM tasks",
-    ).first();
+    const users = { total: await createDb(env).count("users", { role: "neq.admin" }) };
+    const taskRows = await createDb(env).all("tasks", "status");
+    const tasks = {
+      total: taskRows.length,
+      completed: taskRows.filter((t) => t.status === "completed").length,
+    };
     const totalTasks = Number(tasks?.total ?? 0);
     const done = Number(tasks?.completed ?? 0);
     stats = `<h3>Platform overview</h3>
@@ -672,12 +670,13 @@ async function profilePage(request, env, user, { success = "", error = "" } = {}
               <div class="stat-row"><span>total tasks</span><strong>${totalTasks}</strong></div>
               <div class="stat-row"><span>completion rate</span><strong style="color: #22c55e">${completionRate(done, totalTasks)}%</strong></div>`;
   } else {
-    const counts = await env.DB.prepare(
-      `SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed
-         FROM tasks WHERE user_id = ?`,
-    )
-      .bind(account.id)
-      .first();
+    const userTasks = await createDb(env).all("tasks", "status", {
+      filters: { user_id: createDb(env).eq(account.id) },
+    });
+    const counts = {
+      total: userTasks.length,
+      completed: userTasks.filter((t) => t.status === "completed").length,
+    };
     const total = Number(counts?.total ?? 0);
     const done = Number(counts?.completed ?? 0);
     nav = `            <div class="nav-section-title">TASKS</div>
@@ -724,18 +723,16 @@ async function profilePost(request, env, user) {
       return profilePage(request, env, user, { error: "Please enter a valid email address." });
     }
 
-    const clash = await env.DB.prepare("SELECT id FROM users WHERE email = ? AND id != ? LIMIT 1")
-      .bind(newEmail, user.id)
-      .first();
+    const clash = await createDb(env).one("users", "id", {
+      filters: { email: createDb(env).eq(newEmail), id: `neq.${user.id}` },
+    });
     if (clash) {
       return profilePage(request, env, user, {
         error: "That email address is already in use by another account.",
       });
     }
 
-    await env.DB.prepare("UPDATE users SET full_name = ?, email = ? WHERE id = ?")
-      .bind(newName, newEmail, user.id)
-      .run();
+    await createDb(env).update("users", { full_name: newName, email: newEmail }, { id: createDb(env).eq(user.id) });
     return profilePage(request, env, user, { success: "Profile details updated successfully." });
   }
 
@@ -753,7 +750,7 @@ async function profilePost(request, env, user) {
     }
 
     const hashed = await hashPassword(newPassword);
-    await env.DB.prepare("UPDATE users SET password = ? WHERE id = ?").bind(hashed, user.id).run();
+    await createDb(env).update("users", { password: hashed }, { id: createDb(env).eq(user.id) });
     return profilePage(request, env, user, { success: "Password updated successfully." });
   }
 
@@ -808,24 +805,25 @@ function adminRow(u) {
 }
 
 async function adminPage(request, env, user) {
-  const { results: users } = await env.DB.prepare(
-    `SELECT u.id, u.full_name, u.email, u.account_status,
-            COUNT(t.id) AS total_tasks,
-            SUM(CASE WHEN t.status = 'completed' THEN 1 ELSE 0 END) AS completed_tasks
-       FROM users u
-       LEFT JOIN tasks t ON u.id = t.user_id
-      WHERE u.role != 'admin'
-      GROUP BY u.id, u.full_name, u.email, u.account_status
-      ORDER BY u.id DESC`,
-  ).all();
-  const list = users ?? [];
+  const db = createDb(env);
+  const userRows = await db.all("users", "id,full_name,email,account_status", {
+    filters: { role: "neq.admin" },
+    order: "id.desc",
+  });
+  const allTasks = await db.all("tasks", "user_id,status");
+  const list = userRows.map((u) => {
+    const ut = allTasks.filter((t) => Number(t.user_id) === Number(u.id));
+    return {
+      ...u,
+      total_tasks: ut.length,
+      completed_tasks: ut.filter((t) => t.status === "completed").length,
+    };
+  });
   const activeUsers = list.filter((u) => (u.account_status ?? "active") === "active").length;
 
-  const taskStats = await env.DB.prepare(
-    "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed FROM tasks",
-  ).first();
-  const totalTasks = Number(taskStats?.total ?? 0);
-  const completedTasks = Number(taskStats?.completed ?? 0);
+  const taskRows = await createDb(env).all("tasks", "status");
+  const totalTasks = taskRows.length;
+  const completedTasks = taskRows.filter((t) => t.status === "completed").length;
 
   return html(
     render(adminTpl, {
@@ -857,19 +855,19 @@ async function adminPost(request, env, user) {
   if (targetUserId > 0) {
     if (action === "toggle_status") {
       const newStatus = (form.get("new_status") ?? "active") === "suspended" ? "suspended" : "active";
-      await env.DB.prepare("UPDATE users SET account_status = ? WHERE id = ? AND role != 'admin'")
-        .bind(newStatus, targetUserId)
-        .run();
+      await createDb(env).update(
+        "users",
+        { account_status: newStatus },
+        { id: createDb(env).eq(targetUserId), role: "neq.admin" },
+      );
       if (newStatus === "suspended") {
-        await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(targetUserId).run();
+        await createDb(env).remove("sessions", { user_id: createDb(env).eq(targetUserId) });
       }
     } else if (action === "delete_user") {
       // Remove dependent rows first (MySQL relied on the FK, D1 also cascades).
-      await env.DB.batch([
-        env.DB.prepare("DELETE FROM tasks WHERE user_id = ?").bind(targetUserId),
-        env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(targetUserId),
-        env.DB.prepare("DELETE FROM users WHERE id = ? AND role != 'admin'").bind(targetUserId),
-      ]);
+      await createDb(env).remove("tasks", { user_id: createDb(env).eq(targetUserId) });
+      await createDb(env).remove("sessions", { user_id: createDb(env).eq(targetUserId) });
+      await createDb(env).remove("users", { id: createDb(env).eq(targetUserId), role: "neq.admin" });
     }
   }
 
