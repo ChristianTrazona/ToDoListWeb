@@ -7,3 +7,4 @@ dist/
 .secret-resend
 .admin-password
 /freebuff-sites-build/
+/checks/

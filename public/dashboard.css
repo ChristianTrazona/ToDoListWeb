@@ -28,16 +28,11 @@ body {
   border-bottom: 1px solid #e2e8f0;
 }
 .logo-icon {
-  background: #2563eb;
-  color: white;
   width: 24px;
   height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
+  border-radius: 6px;
+  background: url("/logo.webp") center / 150% no-repeat;
   margin-right: 10px;
-  font-size: 12px;
 }
 .logo-text strong {
   display: block;
