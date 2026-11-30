@@ -6,3 +6,4 @@ dist/
 .init-token
 .secret-resend
 .admin-password
+/freebuff-sites-build/

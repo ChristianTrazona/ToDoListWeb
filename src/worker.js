@@ -353,7 +353,10 @@ async function forgotPost(request, env) {
   const user = await createDb(env).one("users", "id", { filters: { email: createDb(env).eq(email) } });
 
   if (!user) {
-    return forgotPage(request, env, { success: generic, email });
+    return forgotPage(request, env, {
+      error: "That email is not registered. Please use the address you signed up with.",
+      email,
+    });
   }
 
   // Only known addresses get a row, so probing random emails cannot grow the table.
