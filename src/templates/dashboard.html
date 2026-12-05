@@ -136,6 +136,15 @@
         color: #0f172a;
         padding-right: 90px;
       }
+      /* Chrome paints the native mm/dd/yyyy segments through this pseudo-element,
+         which ignores the input's transparent colour. Hide it while the custom
+         placeholder is visible, then restore it once a date is chosen. */
+      .date-input-wrapper input[type="date"]::-webkit-datetime-edit {
+        color: transparent;
+      }
+      .date-input-wrapper.has-value input[type="date"]::-webkit-datetime-edit {
+        color: #0f172a;
+      }
       .task-input-section .input-group .clear-date-btn {
         display: none;
         position: absolute;
