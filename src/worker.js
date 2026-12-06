@@ -9,6 +9,8 @@ import resetTpl from "./templates/reset-password.html";
 import dashboardTpl from "./templates/dashboard.html";
 import profileTpl from "./templates/profile.html";
 import adminTpl from "./templates/admin.html";
+import termsTpl from "./templates/terms.html";
+import privacyTpl from "./templates/privacy.html";
 
 import {
   SESSION_COOKIE,
@@ -924,6 +926,10 @@ export default {
     if (path === "/reset-password") {
       return method === "POST" ? resetPost(request, env) : resetGet(request, env);
     }
+
+    if (path === "/terms") return html(termsTpl);
+
+    if (path === "/privacy") return html(privacyTpl);
 
     if (path === "/_init") return handleInit(request, env);
 

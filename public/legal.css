@@ -1,0 +1,244 @@
+:root {
+  --ink: #0f172a;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --blue: #2563eb;
+  --blue-soft: #eff6ff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #f8fafc;
+  color: var(--ink);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ------------------------------------------------------------------ header */
+.legal-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 28px;
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(8px);
+}
+
+.legal-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.legal-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.legal-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.legal-brand-text strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.legal-brand-text span {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.6px;
+  color: var(--muted);
+}
+
+.legal-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.legal-nav a {
+  padding: 6px 12px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.legal-nav a:hover {
+  background: #f1f5f9;
+  color: var(--ink);
+}
+
+.legal-nav a.active {
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-weight: 600;
+}
+
+/* -------------------------------------------------------------------- page */
+.legal-page {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 48px 28px 24px;
+}
+
+.legal-eyebrow {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: var(--blue);
+}
+
+.legal-page h1 {
+  margin: 0 0 8px;
+  font-size: 34px;
+  line-height: 1.2;
+  letter-spacing: -0.6px;
+}
+
+.legal-meta {
+  margin: 0 0 26px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.legal-lead {
+  margin: 0 0 8px;
+  padding: 16px 18px;
+  border-left: 3px solid var(--blue);
+  border-radius: 0 8px 8px 0;
+  background: #fff;
+  font-size: 15px;
+  color: #334155;
+}
+
+.legal-page h2 {
+  margin: 34px 0 8px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+
+.legal-page h2 + p {
+  margin-top: 0;
+}
+
+.legal-page p,
+.legal-page li {
+  font-size: 14.5px;
+  color: #334155;
+}
+
+.legal-page p {
+  margin: 0 0 12px;
+}
+
+.legal-page ul {
+  margin: 0 0 14px;
+  padding-left: 20px;
+}
+
+.legal-page li {
+  margin-bottom: 6px;
+}
+
+.legal-page strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.legal-page a {
+  color: var(--blue);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.legal-page a:hover {
+  text-decoration: underline;
+}
+
+/* ------------------------------------------------------------------ footer */
+.legal-footer {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 22px 28px 48px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.legal-footer p {
+  margin: 4px 0;
+}
+
+.legal-footer a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.legal-footer a:hover {
+  color: var(--blue);
+}
+
+/* Small consent note under the login and sign-up forms. */
+.legal-note {
+  margin: 16px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #64748b;
+  text-align: center;
+}
+
+.legal-note a {
+  color: #2563eb;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.legal-note a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  .legal-header {
+    padding: 12px 16px;
+  }
+
+  .legal-page {
+    padding: 32px 16px 16px;
+  }
+
+  .legal-page h1 {
+    font-size: 27px;
+  }
+
+  .legal-footer {
+    padding: 20px 16px 36px;
+  }
+}

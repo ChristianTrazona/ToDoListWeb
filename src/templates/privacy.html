@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy - To Do List</title>
+    <link rel="icon" type="image/webp" href="/logo.webp" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/legal.css" />
+  </head>
+  <body>
+    <header class="legal-header">
+      <a class="legal-brand" href="/login">
+        <span class="legal-mark">TD</span>
+        <span class="legal-brand-text"
+          ><strong>To Do List</strong><span>STAY ORGANIZED</span></span
+        >
+      </a>
+      <nav class="legal-nav">
+        <a href="/terms">Terms</a>
+        <a href="/privacy" class="active">Privacy</a>
+        <a href="/login">Log in</a>
+      </nav>
+    </header>
+
+    <main class="legal-page">
+      <p class="legal-eyebrow">LEGAL</p>
+      <h1>Privacy Policy</h1>
+      <p class="legal-meta">
+        Effective date: 6 December 2026 &middot; Last updated: 6 December 2026
+      </p>
+
+      <p class="legal-lead">
+        This policy explains, in plain language, what To Do List stores about
+        you, why it is needed and who else can see it. It describes what the
+        application actually does &mdash; there is no advertising, no analytics
+        and no selling of data.
+      </p>
+
+      <h2>1. Who is responsible</h2>
+      <p>
+        To Do List is a student project developed by Christian Jay Trazona. For
+        any question about this policy or your data, write to
+        <a href="mailto:christianjaytrazona123@gmail.com"
+          >christianjaytrazona123@gmail.com</a
+        >.
+      </p>
+
+      <h2>2. What we collect</h2>
+      <ul>
+        <li>
+          <strong>Account details:</strong> your full name, email address, role
+          (user or administrator) and account status. Passwords are never stored
+          as text &mdash; only as a bcrypt hash, which cannot be turned back into
+          your password.
+        </li>
+        <li>
+          <strong>Task content:</strong> the title, optional deadline and status
+          (pending or completed) of every task you add.
+        </li>
+        <li>
+          <strong>Session record:</strong> a random session identifier linked to
+          your account and the time you signed in, so you stay logged in between
+          page loads.
+        </li>
+        <li>
+          <strong>Password-reset records:</strong> a one-time reset token with
+          its expiry time, plus a short-lived counter used to limit reset emails
+          per address and per IP address. Those counters store only a hash of
+          the address, never the address itself.
+        </li>
+      </ul>
+      <p>
+        We do not collect your location, contacts, photos, device identifiers,
+        browsing history or payment details.
+      </p>
+
+      <h2>3. Cookies</h2>
+      <p>
+        The site sets one cookie, <strong>todo_session</strong>. It holds the
+        session identifier described above and is marked HttpOnly and
+        SameSite=Lax (and Secure when served over HTTPS) so page scripts cannot
+        read it and other sites cannot use it. It lasts up to 7 days or until
+        you log out. There are no advertising, analytics or third-party tracking
+        cookies.
+      </p>
+
+      <h2>4. Why we use your data</h2>
+      <ul>
+        <li>to create your account and sign you in securely;</li>
+        <li>to store your tasks and show them only to you;</li>
+        <li>to count your pending and completed tasks for your progress view;</li>
+        <li>to send you a password-reset link when you ask for one;</li>
+        <li>
+          to keep the service safe &mdash; rate-limiting reset requests and
+          letting an administrator suspend an account that abuses the service.
+        </li>
+      </ul>
+
+      <h2>5. Who can see your data</h2>
+      <ul>
+        <li>
+          <strong>You.</strong> Your task list is filtered by your account, so
+          other users cannot open it.
+        </li>
+        <li>
+          <strong>The administrator.</strong> The admin dashboard lists account
+          names, emails, account status and how many tasks each user has, so
+          accounts can be moderated. It does not display the text of other
+          users' tasks.
+        </li>
+        <li>
+          <strong>Service providers.</strong> We rely on a small number of
+          providers to run the app: Supabase (PostgreSQL database hosting),
+          Cloudflare (website hosting and delivery) and an email provider
+          (Gmail, SMTP2GO or Resend) that delivers password-reset messages. They
+          process data on our behalf and are not permitted to use it for their
+          own purposes.
+        </li>
+      </ul>
+      <p>
+        We do not sell, rent or trade your personal data, and we do not share it
+        for advertising.
+      </p>
+
+      <h2>6. How long we keep it</h2>
+      <ul>
+        <li>
+          <strong>Account and tasks:</strong> until you ask us to delete them.
+        </li>
+        <li>
+          <strong>Sessions:</strong> until you log out, or until the 7-day cookie
+          expires.
+        </li>
+        <li>
+          <strong>Reset tokens:</strong> until the link is used or the token
+          expires; a new request replaces the old one.
+        </li>
+        <li>
+          <strong>Rate-limit counters:</strong> a few minutes, then they are
+          cleared.
+        </li>
+      </ul>
+
+      <h2>7. How we protect it</h2>
+      <p>
+        Passwords are hashed with bcrypt and never stored or logged in plain
+        text. Traffic is served over HTTPS. The session cookie is HttpOnly and
+        SameSite. The database is reached only from the server side with a
+        secret key that is kept out of the browser and out of source control. No
+        system is perfectly secure, so please use a password you do not reuse
+        elsewhere.
+      </p>
+
+      <h2>8. Your rights</h2>
+      <p>
+        You may ask to see the data we hold about you, correct it, or have your
+        account and tasks deleted. You can update your name, email and password
+        yourself in Profile &amp; Settings; for anything else, email us and we
+        will respond within a reasonable time. Deleting your account also
+        deletes its tasks and sessions.
+      </p>
+
+      <h2>9. Children</h2>
+      <p>
+        The service is intended for students and general users aged 13 and over.
+        It is not directed at younger children, and we do not knowingly collect
+        their data. If you believe a child under 13 has created an account,
+        contact us and we will remove it.
+      </p>
+
+      <h2>10. Where your data is stored</h2>
+      <p>
+        Our providers may store data on servers outside the Philippines,
+        including in the regions offered by Supabase and Cloudflare. Wherever it
+        is processed, it is handled under this policy.
+      </p>
+
+      <h2>11. Changes to this policy</h2>
+      <p>
+        If what the app collects or how it is used changes, this page will be
+        updated and the effective date at the top will change. Significant
+        changes will be announced on the site.
+      </p>
+
+      <h2>12. Contact</h2>
+      <p>
+        Privacy questions or requests:
+        <a href="mailto:christianjaytrazona123@gmail.com"
+          >christianjaytrazona123@gmail.com</a
+        >.
+      </p>
+    </main>
+
+    <footer class="legal-footer">
+      <p>To Do List &mdash; a student project for APPDEV and Database.</p>
+      <p>
+        <a href="/terms">Terms &amp; Conditions</a> &middot;
+        <a href="/privacy">Privacy Policy</a> &middot;
+        <a href="/login">Back to log in</a>
+      </p>
+    </footer>
+  </body>
+</html>
